@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import os
 import uuid
 
@@ -151,6 +152,45 @@ def test_unsupported_url_is_classified(toolcfg, tmp_path, kura_home):
     with pytest.raises(JobFailed) as ei:
         job.run()
     assert ei.value.kind in ("network", "unsupported", "unknown")
+
+
+def _open_files(folder) -> list[str]:
+    """Files under ``folder`` this process holds open (Linux), or cannot rename because it does (Windows)."""
+    if os.path.isdir("/proc/self/fd"):
+        links = [os.path.join("/proc/self/fd", n) for n in os.listdir("/proc/self/fd")]
+        targets = [os.readlink(x) for x in links if os.path.lexists(x)]
+        return [os.path.basename(t) for t in targets if t.startswith(os.path.realpath(folder))]
+    if os.name != "nt":
+        pytest.skip("no way to see the open files here")
+    held = []
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        try:
+            os.rename(path, path + ".moved")
+            os.rename(path + ".moved", path)
+        except PermissionError:
+            held.append(name)
+    return held
+
+
+@pytest.mark.parametrize("source", ["/dash/manifest.mpd", "/sample.mp4"])
+@pytest.mark.parametrize("pause", [True, False])
+def test_stopped_download_holds_no_file(media_server, tmp_path, kura_home, toolcfg, source, pause):
+    """Windows neither renames nor deletes an open file, so a paused download could not go on there, and a canceled one
+    left its files behind. The error is still held here, and Python's collector, which closed them later, is off."""
+    from kura.core.engine import JobCancelled
+
+    job, rec = _job(media_server + source, "best", tmp_path / "out", kura_home, toolcfg)
+    rec.progress = lambda data: data.get("stage") == "download" and job.cancel(pause=pause)
+    gc.collect()
+    gc.disable()
+    try:
+        with pytest.raises(JobCancelled):
+            job.run()
+        assert os.listdir(job.spec.work_dir)  # it had begun to write
+        assert _open_files(job.spec.work_dir) == []
+    finally:
+        gc.enable()
 
 
 def test_pause_keeps_work_dir_and_resume_completes(media_server, tmp_path, kura_home, toolcfg):

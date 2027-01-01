@@ -7,12 +7,14 @@ yt-dlp is imported lazily so that the launcher can update it before use.
 from __future__ import annotations
 
 import collections
+import contextlib
 import copy
 import os
 import re
 import shutil
 import threading
 import time
+import traceback
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any
 
@@ -181,6 +183,26 @@ def info_summary(info: dict) -> dict:
     if not out.get("channel") and info.get("uploader"):
         out["channel"] = info.get("uploader")
     return out
+
+
+def _close_streams(error: BaseException) -> None:
+    """Close the file yt-dlp was putting the pieces of a stream into when the download stopped half way.
+
+    yt-dlp leaves it open, and it closes only when Python's garbage collector comes by. Windows neither renames nor
+    deletes an open file: going on with a paused download failed there, and the files of a canceled one stayed behind.
+    The open file is in a variable of the functions the error came through.
+    """
+    chain: list[BaseException] = []
+    while error is not None and error not in chain:
+        chain.append(error)
+        error = error.__cause__ or error.__context__
+    for e in chain:
+        for frame, _line in traceback.walk_tb(e.__traceback__):
+            for value in list(frame.f_locals.values()):
+                stream = value.get("dest_stream") if isinstance(value, dict) else None
+                if stream is not None:
+                    with contextlib.suppress(Exception):  # a full disk, for one: the download has stopped already
+                        stream.close()
 
 
 class DownloadJob:
@@ -446,6 +468,9 @@ class DownloadJob:
                 self._interruptible = True
                 try:
                     info = ydl.extract_info(self.spec.url, download=True)
+                except BaseException as e:
+                    _close_streams(e)
+                    raise
                 finally:
                     self._interruptible = False
         except DownloadCancelled:

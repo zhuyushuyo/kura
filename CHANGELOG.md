@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.2 — 2027-01-01
+
+### Fixed
+- Windows: going on with a paused download failed ("the process cannot access the file because it is being used by
+  another process"), and the partial files of a canceled download stayed behind. yt-dlp leaves the file it was writing
+  open when a download stops half way; the engine now closes it at once. Found in Utsushi, which shares this engine
+  (Utsushi 1.0.1).
+- Closing Kura within the first seconds could end it with an error, because it was still looking for ffmpeg or for
+  updates in the background. It now waits for that (5 seconds at most).
+
 ## 3.0.1 — 2026-11-06
 
 ### Fixed
