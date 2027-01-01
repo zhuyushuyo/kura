@@ -65,6 +65,7 @@ SCRIPT = textwrap.dedent(r"""
 
     QTimer.singleShot(500, step)
     app.exec()
+    ctx.run_bg(lambda *_: __import__("time").sleep(1))  # closed while something is still looked for
     win.shutdown()
     sys.exit(1 if errors else 0)
 """)

@@ -121,6 +121,18 @@ class AppContext(QObject):
         th.start()
         return th
 
+    def stop_all_for_exit(self, timeout_ms: int = 5000) -> None:
+        """Wait for what still runs in the background (looking for ffmpeg or updates, just after the start).
+
+        Qt ends the whole app with an error when a thread is deleted while it runs.
+        """
+        deadline = time.monotonic() + timeout_ms / 1000
+        for th in list(self._threads):
+            th.cancel()
+            if not th.wait(max(0, int((deadline - time.monotonic()) * 1000))):
+                th.terminate()  # last resort at exit: it only reads
+                th.wait(2000)
+
     def check_updates(self) -> None:
         channel = self.settings.get("ytdlp_channel", "stable")
         self.update_state.emit("checking")

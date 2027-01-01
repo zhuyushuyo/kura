@@ -1,6 +1,6 @@
 [project]
 name = "kura"
-version = "3.0.1"
+version = "3.0.2"
 description = "Kura (蔵) – personal video archiving tool built on yt-dlp and PyQt6"
 readme = "README.md"
 license = "Apache-2.0"

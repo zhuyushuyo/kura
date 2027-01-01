@@ -505,6 +505,7 @@ class MainWindow(QMainWindow):
         """Delete the window (and its web page) before the browser profile."""
         from PyQt6 import sip
 
+        self.ctx.stop_all_for_exit()
         profile = self.profile
         try:
             self.browse.view.stop()
