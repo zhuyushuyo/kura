@@ -47,7 +47,9 @@ subtitles, transcripts and citations, and keeps them in a library that can be se
 ## How to work
 - One branch and one pull request per piece of work; the owner merges. Never push to `main`.
 - Run `QT_QPA_PLATFORM=offscreen python -m pytest -q` before pushing (`requirements.txt` and `pytest`; under a minute).
-  The tests of the engine need ffmpeg and are skipped without it: say so if they were. GitHub runs no tests here.
+  The tests of the engine need ffmpeg and are skipped without it: say so if they were. GitHub runs the
+  tests on Linux for every pull request (`.github/workflows/tests.yml`), and on Windows and a Mac by hand or on a version
+  tag (`tests-windows-mac.yml`): start those two when a change touches files, paths, downloads or the screens.
 - After a change to a screen, look at it without a display: `QT_QPA_PLATFORM=offscreen`, build the window as
   `tests/test_ui_smoke.py` does, then `grab().save(...)`, light and dark.
 - A version = `kura/__init__.py` and `pyproject.toml` + a section at the top of `CHANGELOG.md`. The owner makes the tags.
